@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Quotex OTC Signal Demo (Simulation)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #e2e8f0;
+      --green: #22c55e;
+      --red: #ef4444;
+      --yellow: #eab308;
+      --gray: #64748b;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 540px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      font-size: 1.8rem;
+      text-align: center;
+      margin: 0 0 24px;
+      color: #cbd5e1;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+    }
+
+    .price {
+      font-size: 2.6rem;
+      font-weight: 700;
+      text-align: center;
+      margin: 8px 0 16px;
+      letter-spacing: -1px;
+    }
+
+    .signal-box {
+      text-align: center;
+      padding: 16px;
+      border-radius: 10px;
+      font-size: 1.9rem;
+      font-weight: bold;
+      margin: 12px 0;
+      background: #334155;
+    }
+
+    .buy    { background: rgba(34,197,94,0.18);  color: var(--green);  }
+    .sell   { background: rgba(239,68,68,0.18);  color: var(--red);    }
+    .hold   { background: rgba(234,179,8,0.18);  color: var(--yellow); }
+
+    .confidence {
+      text-align: center;
+      font-size: 1.1rem;
+      margin: 8px 0 4px;
+      color: #94a3b8;
+    }
+
+    .conf-bar {
+      height: 10px;
+      background: #334155;
+      border-radius: 5px;
+      overflow: hidden;
+      margin: 8px 0 16px;
+    }
+
+    .conf-fill {
+      height: 100%;
+      transition: width 0.6s ease;
+    }
+
+    .green  { background: var(--green);  }
+    .red    { background: var(--red);    }
+    .yellow { background: var(--yellow); }
+
+    h3 {
+      margin: 24px 0 12px;
+      color: #cbd5e1;
+      font-size: 1.2rem;
+    }
+
+    .history {
+      display: grid;
+      gap: 10px;
+    }
+
+    .entry {
+      background: #1e293b;
+      padding: 12px 14px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-left: 4px solid;
+    }
+
+    .entry.buy  { border-left-color: var(--green);  }
+    .entry.sell { border-left-color: var(--red);    }
+    .entry.hold { border-left-color: var(--yellow); }
+
+    .time   { color: #94a3b8; font-size: 0.9rem; }
+    .small  { font-size: 0.85rem; color: #64748b; }
+
+    footer {
+      text-align: center;
+      margin-top: 40px;
+      color: #475569;
+      font-size: 0.85rem;
+    }
+
+    @media (max-width: 500px) {
+      h1 { font-size: 1.6rem; }
+      .price { font-size: 2.2rem; }
+      .signal-box { font-size: 1.7rem; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+
+  <h1>Quotex OTC Signal Simulator</h1>
+
+  <div class="card">
+    <div style="text-align:center; color:#94a3b8; margin-bottom:8px;">
+      EURUSD OTC (fake data – educational only)
+    </div>
+    <div class="price" id="price">1.09425</div>
+
+    <div class="signal-box" id="signal">HOLD</div>
+
+    <div class="confidence">Confidence: <span id="confValue">42</span>%</div>
+    <div class="conf-bar">
+      <div class="conf-fill yellow" id="confBar" style="width:42%"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Recent Signals</h3>
+    <div class="history" id="history"></div>
+  </div>
+
+</div>
+
+<footer>
+  Simulation only • Not financial advice • Do NOT use for real trading
+</footer>
+
+<script>
+// ────────────────────────────────────────────────
+const ASSETS = ['EURUSD_otc', 'GBPUSD_otc', 'USDJPY_otc'];
+let currentAsset = ASSETS[0];
+
+const state = {
+  price: 1.09425,
+  history: []
+};
+
+const signalEl   = document.getElementById('signal');
+const priceEl    = document.getElementById('price');
+const confValue  = document.getElementById('confValue');
+const confBar    = document.getElementById('confBar');
+const historyEl  = document.getElementById('history');
+
+function randomBetween(min, max) {
+  return Math.random() * (max - min) + min;
+}
+
+function getSignalAndConf(price, prevPrice) {
+  const change = (price - prevPrice) / prevPrice * 10000; // in pips-ish
+
+  // very naive random-ish logic just for demo
+  const rsiLike    = Math.floor(randomBetween(20, 85));
+  const momentum   = change > 0 ? 'up' : 'down';
+  const volatility = Math.abs(change);
+
+  let signal = 'HOLD';
+  let conf   = 35 + Math.floor(Math.random() * 30);
+
+  if (rsiLike < 32 && momentum === 'up' && volatility > 0.8) {
+    signal = 'BUY';
+    conf = 72 + Math.floor(Math.random() * 28);
+  }
+  else if (rsiLike > 68 && momentum === 'down' && volatility > 0.8) {
+    signal = 'SELL';
+    conf = 70 + Math.floor(Math.random() * 30);
+  }
+
+  return { signal, confidence: conf };
+}
+
+function addToHistory(signal, price, conf) {
+  const time = new Date().toLocaleTimeString([], {
+    hour: '2-digit', minute:'2-digit', second:'2-digit'
+  });
+
+  state.history.unshift({ time, signal, price: price.toFixed(5), conf });
+
+  if (state.history.length > 8) state.history.pop();
+
+  historyEl.innerHTML = state.history.map(item => `
+    <div class="entry ${item.signal.toLowerCase()}">
+      <div>
+        <span style="font-weight:600">${item.signal}</span>
+        <span class="small"> @ ${item.price}</span>
+      </div>
+      <div class="time">${item.time} • ${item.conf}%</div>
+    </div>
+  `).join('');
+}
+
+function update() {
+  const prevPrice = state.price;
+
+  // simulate price movement
+  const direction = Math.random() > 0.48 ? 1 : -1;
+  const step = randomBetween(0.3, 2.2) * direction * 0.0001;
+  state.price = Math.max(1.05, Math.min(1.15, state.price + step));
+
+  const { signal, confidence } = getSignalAndConf(state.price, prevPrice);
+
+  priceEl.textContent   = state.price.toFixed(5);
+  signalEl.textContent  = signal;
+  signalEl.className    = 'signal-box ' + signal.toLowerCase();
+  confValue.textContent = confidence;
+  confBar.className     = `conf-fill ${signal.toLowerCase() === 'buy' ? 'green' : signal.toLowerCase() === 'sell' ? 'red' : 'yellow'}`;
+  confBar.style.width   = confidence + '%';
+
+  // only add "decision" to history when confidence is decent
+  if (confidence >= 60) {
+    addToHistory(signal, state.price, confidence);
+  }
+}
+
+// Initial update
+update();
+
+// Update every 6–10 seconds (simulating 1-min candle close)
+setInterval(update, 6000 + Math.random()*4000);
+
+</script>
+</body>
+</html>
